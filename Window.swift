@@ -91,14 +91,28 @@ struct Source: View { let icon: String, name: String, all: [AVCaptureDevice]; le
     var body: some View { HStack(spacing: 8) { Image(systemName: icon).frame(width: 16).foregroundStyle(.secondary).accessibilityHidden(true)
         Picker(name, selection: pick) { if all.isEmpty { Text("None found").tag("") }; ForEach(all, id: \.uniqueID) { Text($0.localizedName).tag($0.uniqueID) } }.labelsHidden().frame(maxWidth: .infinity) } } }
 
-struct Swatches: View { @Binding var pick: String; private let cell = 38.0
-    private func chip(_ name: String, _ id: String, _ fill: AnyShapeStyle, _ icon: String? = nil) -> some View { let on = pick == id
-        return Button { pick = id } label: { RoundedRectangle(cornerRadius: 11).fill(fill).overlay { if let icon { Image(systemName: icon).foregroundStyle(.secondary) } }.overlay { RoundedRectangle(cornerRadius: 11).strokeBorder(.white.opacity(0.16)) }.frame(width: cell, height: cell).padding(3).overlay { if on { RoundedRectangle(cornerRadius: 14).strokeBorder(accent, lineWidth: 2) } } }
-            .buttonStyle(Press()).help(name).accessibilityLabel(name).accessibilityAddTraits(on ? .isSelected : []) }
-    var body: some View { LazyVGrid(columns: Array(repeating: GridItem(.fixed(cell), spacing: 12), count: 5), alignment: .leading, spacing: 8) {
-        chip("Your room", "", AnyShapeStyle(.white.opacity(0.06)), "house.fill"); chip("Your room, blurred", "Blur", AnyShapeStyle(.white.opacity(0.06)), "person.and.background.dotted")
-        ForEach(Shade.allCases) { s in let c = Color(red: s.rgb.0 / 255, green: s.rgb.1 / 255, blue: s.rgb.2 / 255); chip(s.rawValue, s.rawValue, AnyShapeStyle(RadialGradient(colors: [c, c.mix(with: .black, by: 0.28)], center: .init(x: 0.46, y: 0.36), startRadius: 2, endRadius: 42))) }
-    }.frame(maxWidth: .infinity) } }
+/// A tiny picture of you in front of a background.
+struct Mini: View { let shade: Shade?, effect: String
+    private func paint(_ c: GraphicsContext, _ h: Int, _ x: Double, _ y: Double, _ w: Double, _ t: Double) { c.fill(Path(CGRect(x: x, y: y, width: w, height: t)), with: .color(tint(h))) }
+    private func tint(_ h: Int) -> Color { Color(red: Double(h >> 16 & 255) / 255, green: Double(h >> 8 & 255) / 255, blue: Double(h & 255) / 255) }
+    var body: some View { ZStack {
+        if let s = shade { let c = Color(red: s.rgb.0 / 255, green: s.rgb.1 / 255, blue: s.rgb.2 / 255); RadialGradient(colors: [c, c.mix(with: .black, by: 0.28)], center: .init(x: 0.46, y: 0.36), startRadius: 2, endRadius: 46) }
+        else { tint(0xC9B69C); Canvas { g, _ in if !effect.isEmpty { g.addFilter(.blur(radius: effect == "Portrait" ? 1.7 : 6)) }; g.drawLayer { c in paint(c, 0x8A6A4C, 5, 6, 18, 24); paint(c, 0xEAF4FA, 7, 8, 6.5, 20); paint(c, 0xEAF4FA, 14.5, 8, 6.5, 20); paint(c, 0x7A5638, 50, 22, 20, 1.6)
+            for (i, k) in [0xC2503C, 0x3E7C8C, 0xE0A93B, 0x5F8B4C, 0x8B4F86].enumerated() { let t = 9 + Double(i * 37 % 26) / 6; paint(c, k, 51.5 + Double(i) * 3.6, 22 - t, 2.8, t) }; paint(c, 0x6F8F9B, -20, 37, 112, 30) } } }
+        Canvas { c, s in let x = s.width / 2, u = s.height, t = GraphicsContext.Shading.color(shade == nil ? .black.opacity(0.78) : [.slate, .charcoal, .black].contains(shade) ? .white.opacity(0.34) : .black.opacity(0.42))
+            c.fill(Path(ellipseIn: CGRect(x: x - u * 0.16, y: u * 0.24, width: u * 0.32, height: u * 0.38)), with: t); c.fill(Path(roundedRect: CGRect(x: x - u * 0.4, y: u * 0.69, width: u * 0.8, height: u * 0.7), cornerRadius: u * 0.3), with: t) }
+    }.frame(width: 72, height: 46).clipShape(.rect(cornerRadius: 10)).overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.white.opacity(0.14)) } } }
+/// Pick a background first. An effect only exists on your own room, so it only shows there.
+struct Backgrounds: View { @Binding var look: Look
+    private func tile(_ shade: Shade?) -> some View { let id = shade?.rawValue ?? "", name = shade?.rawValue ?? "Your room", on = look.backdrop == id
+        return Button { look.backdrop = id } label: { VStack(spacing: 4) { Mini(shade: shade, effect: look.effect).padding(3).overlay { if on { RoundedRectangle(cornerRadius: 13).strokeBorder(accent, lineWidth: 2) } }; Text(name).font(.system(size: 10.5, weight: on ? .semibold : .regular)).foregroundStyle(on ? .primary : .secondary) }.contentShape(.rect) }
+            .buttonStyle(Press()).accessibilityLabel(name).accessibilityAddTraits(on ? .isSelected : []) }
+    var body: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 3), spacing: 9) { tile(nil); ForEach(Shade.allCases) { tile($0) } }
+        if look.backdrop.isEmpty {
+            HStack(spacing: 8) { Image(systemName: "camera.aperture").frame(width: 16).foregroundStyle(.secondary).accessibilityHidden(true); Text("Effect"); Spacer(); Picker("Effect", selection: $look.effect) { Text("None").tag(""); Text("Portrait").tag("Portrait"); Text("Blur").tag("Blur") }.pickerStyle(.segmented).labelsHidden().controlSize(.small).fixedSize() }.font(.system(size: 12))
+            if !look.effect.isEmpty { Dial(icon: "circle.dotted", name: "Strength", v: $look.blur, r: 0...1, rest: 0.5, text: "\(Int((look.blur * 100).rounded()))%") } }
+    } }
 
 struct ScriptTab: View { @ObservedObject var p: Prompter; @Environment(\.openWindow) private var openWindow
     var body: some View { Card(title: "Teleprompter") {
@@ -129,10 +143,9 @@ struct Panel: View { @ObservedObject var s: Studio; @AppStorage("tab") private v
             Dial(icon: "arrow.left.and.right", name: "Left and right", v: $s.look.x, r: -0.4...0.4, rest: 0)
             Dial(icon: "arrow.up.and.down", name: "Down and up", v: $s.look.y, r: -0.3...0.3, rest: 0)
         } } else if tab == 1 {
-        Card(title: "Backdrop: \(s.look.backdrop.isEmpty ? "your room" : s.look.backdrop == "Blur" ? "your room, blurred" : s.look.backdrop.lowercased())") { Swatches(pick: $s.look.backdrop).disabled(s.recording)
-            if s.macBackground, !s.look.backdrop.isEmpty { VStack(alignment: .leading, spacing: 8) {
-                Text("Your Mac is also replacing your background, which makes rough edges. Turn off Background in Apple's menu.").font(.system(size: 11)).foregroundStyle(.yellow).fixedSize(horizontal: false, vertical: true)
-                Button("Open Apple's menu") { AVCaptureDevice.showSystemUserInterface(.videoEffects) }.controlSize(.small) } } }
+        Card(title: "Background") { Backgrounds(look: $s.look).disabled(s.recording)
+            if s.macBackground, !s.look.behind.isEmpty { Text("Your Mac is also replacing your background, which makes rough edges. Turn off Background in Apple's menu, or pick Your room with no effect here.").font(.system(size: 11)).foregroundStyle(.yellow).fixedSize(horizontal: false, vertical: true) }
+            Button { AVCaptureDevice.showSystemUserInterface(.videoEffects) } label: { Label("Apple's backgrounds and effects", systemImage: "sparkles").frame(maxWidth: .infinity) }.disabled(s.phase != .live).help("Opens Apple's own menu: picture backgrounds, blur, studio light") }
         Card(title: "Colour", reset: s.look.brightness == z.brightness && s.look.contrast == z.contrast && s.look.colour == z.colour && s.look.warmth == z.warmth && s.look.sharpness == z.sharpness ? nil : { s.look.brightness = z.brightness; s.look.contrast = z.contrast; s.look.colour = z.colour; s.look.warmth = z.warmth; s.look.sharpness = z.sharpness }) {
             Dial(icon: "sun.max.fill", name: "Brightness", v: $s.look.brightness, r: -1...1, rest: 0)
             Dial(icon: "circle.lefthalf.filled", name: "Contrast", v: $s.look.contrast, r: 0.75...1.25, rest: 1)

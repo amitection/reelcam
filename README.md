@@ -2,13 +2,13 @@
 <h1 align="center">ReelCam</h1>
 <p align="center">Record Instagram reels on your Mac, with your iPhone or MacBook as the camera.<br>Free and open source. No account, no watermark, nothing leaves your Mac.</p>
 
-<p align="center"><img src="art/tour.gif" width="720" alt="A tour of ReelCam: choosing a camera, the layout guides, changing the backdrop, recording while the script follows your voice, and watching the take"></p>
+<p align="center"><img src="art/tour.gif" width="720" alt="A tour of ReelCam: choosing a camera, the layout guides, changing the background, recording while the script follows your voice, and watching the take"></p>
 
 ## What it does
 
 - **1080×1920 video**, saved straight to your Movies folder
 - **Teleprompter that follows your voice.** It moves as you speak, waits when you stop, and goes back if you say a line again. Keep a catalogue of scripts ready
-- **Studio backdrops** in eight plain shades, or your own room blurred. No green screen needed
+- **Studio backgrounds** in eight plain shades, or your own room softly out of focus (Portrait) or hidden (Blur), as strong as you like. No green screen needed
 - **Face centring** that follows you gently
 - **Layout guides** for your head, your captions and the parts Instagram covers
 - **Framing and colour:** zoom, position, flip, brightness, contrast, saturation, warmth, sharpness
@@ -50,7 +50,7 @@ This builds ReelCam and puts it in the Applications folder inside your home fold
 
 1. Open ReelCam and pick your camera and microphone under **Source**.
 2. Move back until your head fits the outline.
-3. Under **Look**, pick a backdrop if you want one.
+3. Under **Look**, pick a background, or blur your own room.
 4. Under **Script**, write a script and switch the teleprompter on. Drag it next to the camera.
 5. Press ⌘R, read, and press ⌘R again to stop.
 6. Press ⌘P to watch it back. From there you can AirDrop it to your phone and post it.
@@ -61,7 +61,7 @@ This builds ReelCam and puts it in the Applications folder inside your home fold
 - Your scripts are plain text files in `Movies/ReelCam Scripts`.
 - Put the iPhone sideways, locked, with the back camera facing you. ReelCam makes the upright crop.
 - Apple limits the iPhone-as-camera link to about 1920×1440. For the sharpest picture, film in 4K in the phone's own Camera app.
-- With a backdrop, a chair back right behind your shoulders can show. Sit in front of a plain wall or use a low chair.
+- With a studio background or blur, a chair back right behind your shoulders can show. Sit in front of a plain wall or use a low chair.
 
 ## Working on the code
 

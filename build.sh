@@ -15,7 +15,7 @@ iconutil -c icns build/i.iconset -o "$A/Resources/AppIcon.icns"; rm -r build/i.i
 cat > "$A/Info.plist" <<'P'
 <?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict>
 <key>CFBundleIdentifier</key><string>local.reelcam</string><key>CFBundleName</key><string>ReelCam</string><key>CFBundleExecutable</key><string>ReelCam</string><key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.5</string><key>CFBundleVersion</key><string>1.5</string><key>NSHumanReadableCopyright</key><string>© 2026 Amit Prasad. Apache License 2.0.</string><key>CFBundleIconFile</key><string>AppIcon</string><key>LSMinimumSystemVersion</key><string>15.0</string><key>NSHighResolutionCapable</key><true/>
+<key>CFBundleShortVersionString</key><string>1.7</string><key>CFBundleVersion</key><string>1.7</string><key>NSHumanReadableCopyright</key><string>© 2026 Amit Prasad. Apache License 2.0.</string><key>CFBundleIconFile</key><string>AppIcon</string><key>LSMinimumSystemVersion</key><string>15.0</string><key>NSHighResolutionCapable</key><true/>
 <key>NSCameraUseContinuityCameraDeviceType</key><true/><key>NSCameraReactionEffectGesturesEnabledDefault</key><false/>
 <key>NSCameraUsageDescription</key><string>ReelCam shows and records your camera. Nothing leaves your Mac.</string>
 <key>NSSpeechRecognitionUsageDescription</key><string>ReelCam listens for the words of your script, so the teleprompter can follow you. This happens on your Mac and nothing is sent anywhere.</string>

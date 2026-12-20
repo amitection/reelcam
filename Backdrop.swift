@@ -41,13 +41,16 @@ final class Cutout {
         let c = CIFilter.colorClamp(); c.inputImage = k.outputImage; return c.outputImage! }
     private func blend(_ top: CIImage, _ under: CIImage, _ m: CIImage) -> CIImage { let k = CIFilter.blendWithMask(); k.inputImage = top; k.backgroundImage = under; k.maskImage = m; return k.outputImage! }
 
-    /// Person and mask already cropped and scaled to the finished frame.
-    func place(_ person: CIImage, _ m: CIImage, on backdrop: String, _ frame: CGRect) -> CIImage {
+    /// Person and mask already cropped and scaled to the finished frame. blur: 0 to 1, how strong Portrait and Blur are.
+    func place(_ person: CIImage, _ m: CIImage, on backdrop: String, blur: Double, _ frame: CGRect) -> CIImage {
         let behind: CIImage
         if let s = Shade(rawValue: backdrop) { if shade != s { wall = s.draw(Int(frame.width), Int(frame.height)); shade = s }; behind = wall! }
-        else {   // your own room, out of focus. You are taken out first, so you do not smear into it
-            let room = blend(CIImage(color: .clear), person, levels(m, 0, 0.15)).cropped(to: frame.insetBy(dx: -90, dy: -90)), far = CIFilter.gaussianBlur(); far.inputImage = room; far.radius = 30
-            let full = CIFilter.colorMatrix(); full.inputImage = far.outputImage; full.aVector = .init(x: 0, y: 0, z: 0, w: 0); full.biasVector = .init(x: 0, y: 0, z: 0, w: 1); behind = full.outputImage! }
+        else {   // your own room. You are taken out first, so you do not smear into it. Worked out at a quarter of the size: a blur has no fine detail to lose
+            let faint = CIFilter.colorMatrix(); faint.inputImage = person; faint.aVector = .init(x: 0, y: 0, z: 0, w: 0.02)      // a trace of the picture stays, for places with no room nearby to fill from (they were black)
+            let small = CGAffineTransform(scaleX: 0.25, y: 0.25), room = blend(faint.outputImage!, person, levels(m, 0, 0.15)).cropped(to: frame.insetBy(dx: -240, dy: -240)).transformed(by: small), far: CIImage
+            if backdrop == "Portrait" { let lens = CIFilter.bokehBlur(); lens.inputImage = room; lens.radius = Float(1.5 + 7 * blur); lens.ringSize = 0.1; lens.ringAmount = 0; lens.softness = 1; far = lens.outputImage! }   // like a camera lens: lights turn into soft discs
+            else { let fog = CIFilter.gaussianBlur(); fog.inputImage = room; fog.radius = Float(8 + 24 * blur); far = fog.outputImage! }                                                                                  // hides the room
+            let full = CIFilter.colorMatrix(); full.inputImage = far.samplingLinear().transformed(by: small.inverted()); full.aVector = .init(x: 0, y: 0, z: 0, w: 0); full.biasVector = .init(x: 0, y: 0, z: 0, w: 1); behind = full.outputImage! }
         // the old room shows through at the edges of hair and shoulders: replace that thin rim with your own colour from just inside
         let inner = CIFilter.gaussianBlur(); inner.inputImage = m; inner.radius = 10; let deep = inner.outputImage!
         let inside = blend(person, CIImage(color: .clear), levels(deep, 0.97, 1)).cropped(to: frame)

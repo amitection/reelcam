@@ -27,6 +27,15 @@ func info(_ u: URL) -> (Double, Int, Int) { let a = AVURLAsset(url: u); return (
 func view<V: View>(_ v: V, _ w: CGFloat, _ h: CGFloat) -> (NSWindow, NSView) { let n = NSHostingView(rootView: v); n.frame = .init(x: 0, y: 0, width: w, height: h); let win = NSWindow(contentRect: n.frame, styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false); win.appearance = NSAppearance(named: .darkAqua); win.contentView = n; n.layoutSubtreeIfNeeded(); return (win, n) }
 func shot(_ v: NSView, _ name: String) { wait(0.5); let r = v.bitmapImageRepForCachingDisplay(in: v.bounds)!; v.cacheDisplay(in: v.bounds, to: r); try! r.representation(using: .png, properties: [:])!.write(to: dir.appendingPathComponent(name + ".png")) }
 
+// the two blurs: a small light on a grey wall spreads out, more with Blur than with Portrait, and more at a higher strength
+let box = CGRect(x: 0, y: 0, width: W, height: H), ctx = CIContext(), cut = Cutout()
+func spotLight(_ kind: String, _ blur: Double, mask: Double = 0) -> Int { let grey = { (v: Double, r: CGRect) in CIImage(color: CIColor(red: v, green: v, blue: v)).cropped(to: r) }
+    let o = cut.place(grey(1, CGRect(x: 520, y: 940, width: 40, height: 40)).composited(over: grey(0.3, box)), grey(mask, box), on: kind, blur: blur, box); var px = [UInt8](repeating: 0, count: 4); ctx.render(o, toBitmap: &px, rowBytes: 4, bounds: CGRect(x: 540, y: 960, width: 1, height: 1), format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!); return Int(px[0]) }
+let lights = [spotLight("Portrait", 0.1), spotLight("Portrait", 0.9), spotLight("Blur", 0.1), spotLight("Blur", 0.9)]; check(lights[0] > lights[1] && lights[2] > lights[3] && lights[0] > lights[2] && lights[1] > lights[3] && lights[3] >= 74, "Portrait is softer than Blur, and the strength slider works: \(lights)")
+check(spotLight("Portrait", 0.5, mask: 0.3) > 70 && spotLight("Blur", 0.5, mask: 0.3) > 70, "no black patches where the cut-out is unsure: \(spotLight("Portrait", 0.5, mask: 0.3)) \(spotLight("Blur", 0.5, mask: 0.3))")
+// an effect belongs to your own room: a studio background wins, and the effect is still there when you come back
+var l16 = Look(saved: Data(#"{"backdrop":"Portrait","blur":0.59}"#.utf8))!; let moved = l16.backdrop.isEmpty && l16.effect == "Portrait" && l16.behind == "Portrait" && l16.blur == 0.59
+l16.backdrop = "Sand"; let studio = l16.behind; l16.backdrop = ""; check(moved && studio == "Sand" && l16.behind == "Portrait", "effects: kept from version 1.6, off with a studio background, back with your room")
 // older saved settings survive the update
 let old = Look(saved: Data(#"{"zoom":1.3,"x":0.1,"y":0,"brightness":0.2,"contrast":1,"colour":1,"warmth":0.4,"autoCentre":false}"#.utf8))
 check(old?.zoom == 1.3 && old?.warmth == 0.4 && old?.autoCentre == false && old?.flip == false && old?.sharpness == 0, "settings from the first version are kept")

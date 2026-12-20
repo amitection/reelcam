@@ -13,13 +13,15 @@ let W = 1080, H = 1920
 struct Look: Codable, Equatable {
     var zoom = 1.0, x = 0.0, y = 0.0                                          // x, y: move the picture, in shares of the frame
     var brightness = 0.0, contrast = 1.0, colour = 1.0, warmth = 0.0, sharpness = 0.0
-    var autoCentre = true, flip = false, backdrop = ""                        // backdrop: a Shade, "Blur", or empty for your real room
+    var autoCentre = true, flip = false, backdrop = ""                        // backdrop: a Shade, or empty for your own room
+    var effect = "", blur = 0.5                                               // on your own room only: "Portrait" (out of focus) or "Blur" (hidden), and how strong, 0 to 1
+    var behind: String { backdrop.isEmpty ? effect : backdrop }               // what goes behind you; empty: the real room
     /// Settings saved by an older version lack the newer fields: fill those in instead of throwing everything away.
     init() {}
     init?(saved d: Data) {
         guard let all = try? JSONSerialization.jsonObject(with: JSONEncoder().encode(Look())) as? [String: Any], let old = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
               let j = try? JSONSerialization.data(withJSONObject: all.merging(old) { $1 }), let l = try? JSONDecoder().decode(Look.self, from: j) else { return nil }
-        self = l
+        self = l; if ["Portrait", "Blur"].contains(backdrop) { effect = backdrop; backdrop = "" }      // 1.6 kept the effect in backdrop
     }
 }
 
@@ -81,7 +83,7 @@ final class Processor {
         let fit = CGAffineTransform(translationX: -(px - cw / 2), y: -(py - ch / 2)).concatenating(.init(scaleX: s, y: s)), frame = CGRect(x: 0, y: 0, width: W, height: H)
         i = i.samplingLinear().transformed(by: fit)
         if look.sharpness > 0 { let k = CIFilter.sharpenLuminance(); k.inputImage = i; k.sharpness = Float(look.sharpness); k.radius = 2; i = k.outputImage! }
-        if !look.backdrop.isEmpty, let m = cutout.mask(b) { i = cutout.place(i, m.samplingLinear().transformed(by: fit), on: look.backdrop, frame) }
+        if !look.behind.isEmpty, let m = cutout.mask(b) { i = cutout.place(i, m.samplingLinear().transformed(by: fit), on: look.behind, blur: look.blur, frame) }
         if look.flip { i = i.transformed(by: .init(a: -1, b: 0, c: 0, d: 1, tx: CGFloat(W), ty: 0)) }
         var out: CVPixelBuffer?; CVPixelBufferPoolCreatePixelBuffer(nil, pool!, &out); guard let out else { return nil }
         for (k, v) in [(kCVImageBufferColorPrimariesKey, kCVImageBufferColorPrimaries_ITU_R_709_2), (kCVImageBufferTransferFunctionKey, kCVImageBufferTransferFunction_ITU_R_709_2), (kCVImageBufferYCbCrMatrixKey, kCVImageBufferYCbCrMatrix_ITU_R_709_2)] { CVBufferSetAttachment(out, k, v, .shouldPropagate) }
