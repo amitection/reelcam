@@ -1,9 +1,10 @@
 // Copyright 2026 Amit Prasad. Licensed under the Apache License 2.0: see LICENSE and NOTICE.
 // ReelCam: records 9:16 reels from an iPhone (Continuity Camera) or any Mac camera. What you see is what gets saved.
-// This file: picture, recording, camera. Backdrop.swift: studio backdrops. Prompter.swift: teleprompter. Window.swift: the main window. Build: ./build.sh    Check without a camera: ./build.sh test <video>
+// This file: picture, recording, camera. Backdrop.swift: studio backdrops. Prompter.swift: teleprompter. Voice.swift: makes it follow your voice. Window.swift: the main window. Build: ./build.sh    Check without a camera: ./build.sh test <video>
 import AVFoundation
 import AppKit
 import CoreImage.CIFilterBuiltins
+import Speech
 import Vision
 
 let W = 1080, H = 1920
@@ -240,7 +241,7 @@ final class Studio: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBu
     // frames and sound arrive here, on q
     func captureOutput(_ o: AVCaptureOutput, didOutput s: CMSampleBuffer, from c: AVCaptureConnection) { o === ao ? sound(s) : picture(s) }
     func captureOutput(_ o: AVCaptureOutput, didDrop s: CMSampleBuffer, from c: AVCaptureConnection) { if o === vo, rec != nil { missed += 1 } }
-    func sound(_ s: CMSampleBuffer) { audioFormat = CMSampleBufferGetFormatDescription(s); rec?.sound(s) }
+    func sound(_ s: CMSampleBuffer) { prompter.ear.feed(s); audioFormat = CMSampleBufferGetFormatDescription(s); rec?.sound(s) }
     func picture(_ s: CMSampleBuffer) {
         guard let b = CMSampleBufferGetImageBuffer(s) else { return }
         let t = CMSampleBufferGetPresentationTimeStamp(s); lock.lock(); let l = live; lastFrame = CACurrentMediaTime(); lock.unlock()
@@ -309,7 +310,18 @@ func selfCheck(_ path: String, _ out: String, _ look: Look) throws {
     rec.finish { e in print("frames \(rec.frames) of \(n), dropped \(rec.dropped), sound pieces \(rec.sounds), average \(String(format: "%.1f", total / Double(n))) ms a frame, slowest \(String(format: "%.1f", slow)) ms, biggest sideways step \(String(format: "%.2f", jump * 100))% of the picture, error: \(e.map(String.init(describing:)) ?? "none")"); g.signal() }; g.wait()
 }
 
+/// Plays a video's sound to the speech recogniser and prints what it hears and when. Start it with: open ~/Applications/ReelCam.app --stdout <file> --args --hear <video>
+func hearCheck(_ path: String) {
+    setvbuf(stdout, nil, _IONBF, 0); SFSpeechRecognizer.requestAuthorization { a in print("permission:", a == .authorized ? "yes" : "no (\(a.rawValue))"); guard a == .authorized else { exit(1) }
+        DispatchQueue.main.async { let ear = Ear(), t0 = CACurrentMediaTime(); guard let r = Ear.recogniser(for: "This is a script in English.") else { print("no offline recognition"); exit(1) }; print("language:", r.locale.identifier)
+            ear.heard = { print(String(format: "%5.1f s", CACurrentMediaTime() - t0), $0.joined(separator: " ")) }; ear.gaveUp = { print("gave up:", $0); exit(1) }; ear.start("", with: r)
+            Thread.detachNewThread { let asset = AVURLAsset(url: URL(fileURLWithPath: path)), rd = try! AVAssetReader(asset: asset), o = AVAssetReaderTrackOutput(track: asset.tracks(withMediaType: .audio)[0], outputSettings: [AVFormatIDKey: kAudioFormatLinearPCM]); rd.add(o); rd.startReading()
+                while let b = o.copyNextSampleBuffer() { let w = t0 + CMSampleBufferGetPresentationTimeStamp(b).seconds - CACurrentMediaTime(); if w > 0 { Thread.sleep(forTimeInterval: w) }; ear.feed(b) }; Thread.sleep(forTimeInterval: 2); print("done"); exit(0) } } }
+    RunLoop.main.run()
+}
+
 @main enum Start { static func main() throws {
     let a = CommandLine.arguments
     if a.count >= 4, a[1] == "--check" { guard let l = a.count > 4 ? Look(saved: Data(a[4].utf8)) : Look() else { throw CocoaError(.coderReadCorrupt) }; return try selfCheck(a[2], a[3], l) }
+    if a.count == 3, a[1] == "--hear" { return hearCheck(a[2]) }
     ReelCam.main() } }

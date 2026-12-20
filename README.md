@@ -2,10 +2,12 @@
 <h1 align="center">ReelCam</h1>
 <p align="center">Record Instagram reels on your Mac, with your iPhone or MacBook as the camera.<br>Free and open source. No account, no watermark, nothing leaves your Mac.</p>
 
+<p align="center"><img src="art/tour.gif" width="720" alt="A tour of ReelCam: choosing a camera, the layout guides, changing the backdrop, recording while the script follows your voice, and watching the take"></p>
+
 ## What it does
 
 - **1080×1920 video**, saved straight to your Movies folder
-- **Teleprompter** that starts with the recording, with a catalogue of scripts you write in advance
+- **Teleprompter that follows your voice.** It moves as you speak, waits when you stop, and goes back if you say a line again. Keep a catalogue of scripts ready
 - **Studio backdrops** in eight plain shades, or your own room blurred. No green screen needed
 - **Face centring** that follows you gently
 - **Layout guides** for your head, your captions and the parts Instagram covers
@@ -28,7 +30,7 @@ cd reelcam
 ./build.sh
 ```
 
-This builds ReelCam and puts it in the Applications folder inside your home folder. The first time you open it, allow the camera and microphone.
+This builds ReelCam and puts it in the Applications folder inside your home folder. The first time you open it, allow the camera and microphone. The first time you turn on the teleprompter, allow speech recognition too.
 
 ## Shortcuts
 
@@ -41,7 +43,8 @@ This builds ReelCam and puts it in the Applications folder inside your home fold
 | ⌘T | Teleprompter on or off |
 | ⌘F | Flip left to right |
 | ⌘L | Layout guides on or off |
-| Space, ↑ ↓ | While the teleprompter runs: pause, faster, slower |
+| Space | Pause the teleprompter |
+| ↑ ↓ | Move the script back or on (at a steady speed: faster or slower) |
 
 ## Record your first reel
 
@@ -54,6 +57,7 @@ This builds ReelCam and puts it in the Applications folder inside your home fold
 
 ## Good to know
 
+- The teleprompter listens on your Mac only. It needs a language your Mac can recognise offline: turn on Dictation for it in System Settings > Keyboard. For other languages it scrolls at a speed you set.
 - Your scripts are plain text files in `Movies/ReelCam Scripts`.
 - Put the iPhone sideways, locked, with the back camera facing you. ReelCam makes the upright crop.
 - Apple limits the iPhone-as-camera link to about 1920×1440. For the sharpest picture, film in 4K in the phone's own Camera app.
@@ -61,7 +65,7 @@ This builds ReelCam and puts it in the Applications folder inside your home fold
 
 ## Working on the code
 
-`./build.sh test <video>` runs a video file through the picture and recording code. `./build.sh live <video>` drives the whole app with a video in place of the camera: recording, quitting, losing the camera, the teleprompter and backdrops. Neither needs a camera.
+`./build.sh test <video>` runs a video file through the picture and recording code. `./build.sh live <video>` drives the whole app with a video in place of the camera: recording, quitting, losing the camera, the teleprompter and backdrops. Neither needs a camera. To see what speech recognition hears in a video: `open ~/Applications/ReelCam.app --stdout heard.txt --args --hear <video>` (full paths).
 
 ## Licence and credit
 

@@ -104,10 +104,12 @@ struct ScriptTab: View { @ObservedObject var p: Prompter; @Environment(\.openWin
     var body: some View { Card(title: "Teleprompter") {
         Switch(icon: "text.alignleft", name: "Show my script while I record", on: $p.on)
         if !p.scripts.isEmpty { HStack(spacing: 8) { Image(systemName: "doc.text").frame(width: 16).foregroundStyle(.secondary).accessibilityHidden(true); Picker("Script", selection: $p.chosen) { ForEach(p.scripts) { Text($0.name).tag($0.name) } }.labelsHidden().frame(maxWidth: .infinity) } }
-        Dial(icon: "hare", name: "Speed", v: $p.pace, r: 80...260, rest: 170, text: "\(Int(p.pace)) words a minute")
+        Switch(icon: "waveform", name: "Follow my voice", on: $p.follow)
+        if let d = p.deaf, p.follow { Text(d).font(.system(size: 11)).foregroundStyle(.yellow).fixedSize(horizontal: false, vertical: true) }
+        if !p.byVoice { Dial(icon: "hare", name: "Speed", v: $p.pace, r: 80...260, rest: 170, text: "\(Int(p.pace)) words a minute") }
         Dial(icon: "textformat.size", name: "Text size", v: $p.size, r: 18...60, rest: 30, text: "\(Int(p.size))")
         Button { openWindow(id: "scripts") } label: { Label(p.scripts.isEmpty ? "Write a script" : "All scripts", systemImage: "square.and.pencil").frame(maxWidth: .infinity) }
-        Text("It starts with the recording and never shows in the video. Drag it next to the camera you look at. While it runs, space pauses and ↑ ↓ change the speed.").font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        Text(p.byVoice ? "It starts with the recording and moves as you speak. It waits when you stop, and goes back if you say a line again. Space pauses it, ↑ ↓ move it. Drag it next to the camera you look at." : "It starts with the recording and never shows in the video. Drag it next to the camera you look at. While it runs, space pauses and ↑ ↓ change the speed.").font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
     } } }
 
 struct Panel: View { @ObservedObject var s: Studio; @AppStorage("tab") private var tab = 0; private let z = Look()
