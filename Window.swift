@@ -32,16 +32,28 @@ struct Stage: View { @ObservedObject var s: Studio; let guides: Bool; @Environme
     private let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
     var body: some View { ZStack {
         Color(white: 0.04); Preview(layer: s.layer).opacity(s.phase == .live ? 1 : 0)
-        if s.phase == .live { if guides { Guides(tooClose: s.tooClose, zoomed: s.look.zoom > 1.05).transition(.opacity) } } else { Waiting(phase: s.phase) }
+        if s.phase == .live { if guides { Guides(tooClose: s.tooClose, zoomed: s.look.zoom > 1.05).transition(.opacity) } } else if s.camera == Cable.id, s.phase == .waiting { Plug(state: s.phone) } else { Waiting(phase: s.phase) }
     }
     .aspectRatio(9 / 16, contentMode: .fit).clipShape(shape)
     .overlay { shape.strokeBorder(s.recording ? red : .white.opacity(0.1), lineWidth: s.recording ? 2 : 1) }
     .overlay(alignment: .top) { if s.recording { TimelineView(.periodic(from: s.began, by: 1)) { t in let n = max(0, Int(t.date.timeIntervalSince(s.began)))
         HStack(spacing: 7) { Circle().fill(.white).frame(width: 8, height: 8).opacity(n % 2 == 0 || still ? 1 : 0.35); Text(String(format: "%d:%02d", n / 60, n % 60)).monospacedDigit() }.font(.system(size: 14, weight: .semibold)).foregroundStyle(.white).padding(.horizontal, 13).padding(.vertical, 6).background(red, in: .capsule).padding(16).accessibilityElement(children: .ignore).accessibilityLabel("Recording, \(n) seconds") }.transition(.move(edge: .top).combined(with: .opacity)) } }
+    .overlay { if s.count > 0 { VStack(spacing: 4) { Text("\(s.count)").font(.system(size: 190, weight: .bold, design: .rounded)).monospacedDigit().contentTransition(.numericText(countsDown: true)); Text("⌘R to cancel").font(.callout.weight(.medium)).opacity(0.85) }
+        .foregroundStyle(.white).shadow(color: .black.opacity(0.55), radius: 14, y: 2).transition(.opacity).allowsHitTesting(false).accessibilityElement(children: .ignore).accessibilityLabel("Recording starts in \(s.count)") } }
     .overlay(alignment: .bottom) { if let t = s.toast { Note(s: s, t: t).padding(14).transition(.move(edge: .bottom).combined(with: .opacity)) } }
     .shadow(color: s.recording ? red.opacity(0.28) : .black.opacity(0.45), radius: 26, y: 8)
-    .animation(.snappy(duration: 0.28), value: s.toast).animation(.snappy(duration: 0.28), value: s.recording).animation(.easeOut(duration: 0.2), value: guides)
+    .animation(.snappy(duration: 0.28), value: s.toast).animation(.snappy(duration: 0.28), value: s.recording).animation(still ? nil : .snappy(duration: 0.25), value: s.count).animation(.easeOut(duration: 0.2), value: guides)
 } }
+/// The iPhone by cable: what to do next, and the one-time setup.
+struct Plug: View { let state: Cable.State
+    var body: some View { VStack(spacing: 14) {
+        Image(systemName: state == .unplugged ? "cable.connector" : "iphone.gen3").font(.system(size: 38, weight: .light)).foregroundStyle(.secondary)
+        Text(state == .unplugged ? "Plug in your iPhone" : "Tap Go Live in Moblin").font(.title3.weight(.semibold))
+        Text(state == .unplugged ? "Use a USB cable, and tap Trust if the iPhone asks." : "The iPhone is connected. On Moblin's main screen, tap Go Live twice. It only sends to this Mac.").font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+        if let c = Cable.code { Divider().frame(width: 120).padding(.vertical, 4); Text("First time?").font(.callout.weight(.semibold))
+            Image(decorative: c, scale: 1).resizable().interpolation(.none).frame(width: 190, height: 190).padding(12).background(.white, in: .rect(cornerRadius: 12)).accessibilityLabel("Setup code for the Moblin app")
+            Text("Install the free app Moblin, then scan this with the iPhone's Camera. In Moblin, switch on Portrait and Auto go live under Settings > Streams > ReelCam.").font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center) }
+    }.padding(34) } }
 struct Waiting: View { let phase: Studio.Phase
     var body: some View { VStack(spacing: 14) {
         if phase == .waiting { ProgressView().controlSize(.large) } else { Image(systemName: phase == .denied ? "lock.fill" : "iphone.gen3").font(.system(size: 38, weight: .light)).foregroundStyle(.secondary) }
@@ -61,17 +73,19 @@ extension Studio {
 
 // MARK: controls under the preview
 struct Press: ButtonStyle { func makeBody(configuration c: Configuration) -> some View { c.label.scaleEffect(c.isPressed ? 0.94 : 1).animation(.easeOut(duration: 0.12), value: c.isPressed) } }
-struct Controls: View { @ObservedObject var s: Studio; @Binding var guides: Bool; @Environment(\.openWindow) private var openWindow
-    var body: some View { HStack {
+struct Controls: View { @ObservedObject var s: Studio; @Binding var guides: Bool; @Environment(\.openWindow) private var openWindow; @AppStorage("countdown") private var wait = 3
+    var body: some View { ZStack { record; HStack(spacing: 12) {
         Button { s.picked = s.last; openWindow(id: "recordings") } label: { ZStack { RoundedRectangle(cornerRadius: 11).fill(.white.opacity(0.07)); if let i = s.thumb { Image(nsImage: i).resizable().scaledToFill() } else { Image(systemName: "film").foregroundStyle(.secondary) } }.frame(width: 46, height: 46).clipShape(.rect(cornerRadius: 11)).overlay { RoundedRectangle(cornerRadius: 11).strokeBorder(.white.opacity(0.18)) } }
             .buttonStyle(Press()).disabled(s.last == nil || s.recording).help("Your recordings (⌘1)").accessibilityLabel("Open your recordings").contextMenu { Button("Show in Finder") { s.reveal() } }
         Spacer()
-        Button { s.toggle() } label: { ZStack { Circle().strokeBorder(.white, lineWidth: 4); RoundedRectangle(cornerRadius: s.recording ? 7 : 28, style: .continuous).fill(red).frame(width: s.recording ? 28 : 54, height: s.recording ? 28 : 54) }.frame(width: 68, height: 68).contentShape(.circle) }
-            .buttonStyle(Press()).opacity(s.phase == .live ? 1 : 0.35).disabled(s.phase != .live && !s.recording).animation(.snappy(duration: 0.25), value: s.recording).help(s.recording ? "Stop (⌘R)" : "Record (⌘R)").accessibilityLabel(s.recording ? "Stop recording" : "Record")
-        Spacer()
+        Menu { Picker("Countdown before recording", selection: $wait) { Text("No countdown").tag(0); ForEach([3, 5, 10], id: \.self) { Text("\($0) seconds").tag($0) } }.pickerStyle(.inline) } label: { VStack(spacing: 1) { Image(systemName: "timer").font(.system(size: 15, weight: .medium)); Text(wait == 0 ? "Off" : "\(wait)s").font(.system(size: 10, weight: .semibold)) }.foregroundStyle(.white).frame(width: 46, height: 46).background(.white.opacity(0.09), in: .circle).contentShape(.circle) }
+            .menuStyle(.button).buttonStyle(Press()).menuIndicator(.hidden).fixedSize().disabled(s.recording || s.count > 0).help("Countdown before recording").accessibilityLabel("Countdown before recording: \(wait == 0 ? "off" : "\(wait) seconds")")
         Button { guides.toggle() } label: { Image(systemName: "viewfinder").font(.system(size: 19, weight: .medium)).foregroundStyle(.white).frame(width: 46, height: 46).background(guides ? AnyShapeStyle(accent) : AnyShapeStyle(.white.opacity(0.09)), in: .circle) }
             .buttonStyle(Press()).help("Show where things go on a reel (⌘L)").accessibilityLabel("Reel layout").accessibilityAddTraits(guides ? .isSelected : [])
-    }.frame(maxWidth: 320) } }
+    } }.frame(maxWidth: 320) }
+    private var record: some View {
+        Button { s.toggle() } label: { ZStack { Circle().strokeBorder(.white, lineWidth: 4); RoundedRectangle(cornerRadius: s.recording ? 7 : 28, style: .continuous).fill(red).frame(width: s.recording ? 28 : 54, height: s.recording ? 28 : 54) }.frame(width: 68, height: 68).contentShape(.circle) }
+            .buttonStyle(Press()).opacity(s.phase == .live ? 1 : 0.35).disabled(s.phase != .live && !s.recording).animation(.snappy(duration: 0.25), value: s.recording).help(s.recording ? "Stop (⌘R)" : "Record (⌘R)").accessibilityLabel(s.recording ? "Stop recording" : s.count > 0 ? "Cancel the countdown" : "Record") } }
 
 // MARK: side panel
 struct Card<C: View>: View { let title: String; var reset: (() -> Void)?; @ViewBuilder let c: C
@@ -87,9 +101,9 @@ struct Switch: View { let icon: String, name: String; @Binding var on: Bool
 struct Level: View { @ObservedObject var m: Meter; private let n = 26
     var body: some View { let on = Int(Float(n) * max(0, min(1, (m.level + 55) / 52)))
         HStack(spacing: 3) { ForEach(0..<n, id: \.self) { i in Capsule().fill(i < on ? (i > 23 ? red : i > 19 ? .yellow : .green) : .white.opacity(0.1)).frame(height: 8) } }.animation(.linear(duration: 0.07), value: on).accessibilityElement().accessibilityLabel("Microphone level").accessibilityValue("\(on * 100 / n) percent") } }
-struct Source: View { let icon: String, name: String, all: [AVCaptureDevice]; let pick: Binding<String>
+struct Source: View { let icon: String, name: String, all: [(id: String, name: String)]; let pick: Binding<String>
     var body: some View { HStack(spacing: 8) { Image(systemName: icon).frame(width: 16).foregroundStyle(.secondary).accessibilityHidden(true)
-        Picker(name, selection: pick) { if all.isEmpty { Text("None found").tag("") }; ForEach(all, id: \.uniqueID) { Text($0.localizedName).tag($0.uniqueID) } }.labelsHidden().frame(maxWidth: .infinity) } } }
+        Picker(name, selection: pick) { if all.isEmpty { Text("None found").tag("") }; ForEach(all, id: \.id) { Text($0.name).tag($0.id) } }.labelsHidden().frame(maxWidth: .infinity) } } }
 
 /// A tiny picture of you in front of a background.
 struct Mini: View { let shade: Shade?, effect: String
@@ -130,8 +144,8 @@ struct Panel: View { @ObservedObject var s: Studio; @AppStorage("tab") private v
     var body: some View { ScrollView { VStack(alignment: .leading, spacing: 12) {
         HStack(spacing: 10) { Logo(size: 36); Text("ReelCam").font(.system(size: 19, weight: .bold, design: .rounded)) }.padding(.leading, 4).padding(.bottom, 4)
         Card(title: "Source") {
-            Source(icon: s.cameras.first { $0.uniqueID == s.camera }?.isContinuityCamera == true ? "iphone.gen3" : "video.fill", name: "Camera", all: s.cameras, pick: Binding { s.camera } set: { s.pickCamera($0) }).disabled(s.recording)
-            Source(icon: "mic.fill", name: "Microphone", all: s.mics, pick: Binding { s.mic } set: { s.pickMic($0) }).disabled(s.recording)
+            Source(icon: s.camera == Cable.id || s.cameras.first { $0.uniqueID == s.camera }?.isContinuityCamera == true ? "iphone.gen3" : "video.fill", name: "Camera", all: s.cameras.map { ($0.uniqueID, $0.localizedName) } + [(Cable.id, Cable.name)], pick: Binding { s.camera } set: { s.pickCamera($0) }).disabled(s.recording)
+            Source(icon: "mic.fill", name: "Microphone", all: s.mics.map { ($0.uniqueID, $0.localizedName) }, pick: Binding { s.mic } set: { s.pickMic($0) }).disabled(s.recording)
             Level(m: s.meter).padding(.leading, 24)
             if !s.size.isEmpty { Text("Camera picture: \(s.size)").font(.system(size: 11)).foregroundStyle(.secondary).padding(.leading, 24) }
         }
@@ -145,7 +159,8 @@ struct Panel: View { @ObservedObject var s: Studio; @AppStorage("tab") private v
         } } else if tab == 1 {
         Card(title: "Background") { Backgrounds(look: $s.look).disabled(s.recording)
             if s.macBackground, !s.look.behind.isEmpty { Text("Your Mac is also replacing your background, which makes rough edges. Turn off Background in Apple's menu, or pick Your room with no effect here.").font(.system(size: 11)).foregroundStyle(.yellow).fixedSize(horizontal: false, vertical: true) }
-            Button { AVCaptureDevice.showSystemUserInterface(.videoEffects) } label: { Label("Apple's backgrounds and effects", systemImage: "sparkles").frame(maxWidth: .infinity) }.disabled(s.phase != .live).help("Opens Apple's own menu: picture backgrounds, blur, studio light") }
+            Button { AVCaptureDevice.showSystemUserInterface(.videoEffects) } label: { Label("Apple's backgrounds and effects", systemImage: "sparkles").frame(maxWidth: .infinity) }.disabled(s.phase != .live || s.camera == Cable.id).help("Opens Apple's own menu: picture backgrounds, blur, studio light")
+            if s.camera == Cable.id { Text("Apple's effects don't work with the iPhone by cable. The backgrounds, Portrait and Blur above do.").font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) } }
         Card(title: "Colour", reset: s.look.brightness == z.brightness && s.look.contrast == z.contrast && s.look.colour == z.colour && s.look.warmth == z.warmth && s.look.sharpness == z.sharpness ? nil : { s.look.brightness = z.brightness; s.look.contrast = z.contrast; s.look.colour = z.colour; s.look.warmth = z.warmth; s.look.sharpness = z.sharpness }) {
             Dial(icon: "sun.max.fill", name: "Brightness", v: $s.look.brightness, r: -1...1, rest: 0)
             Dial(icon: "circle.lefthalf.filled", name: "Contrast", v: $s.look.contrast, r: 0.75...1.25, rest: 1)
